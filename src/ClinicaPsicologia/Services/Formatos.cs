@@ -1,0 +1,35 @@
+using System.Globalization;
+
+namespace ClinicaPsicologia.Services;
+
+/// <summary>
+/// Formatação em português sem depender dos dados de cultura do navegador
+/// (o app usa globalização invariante para baixar menos arquivos).
+/// </summary>
+public static class Formatos
+{
+    private static readonly string[] DiasCurtos = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+    private static readonly string[] DiasLongos =
+        ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+    private static readonly string[] Meses =
+        ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
+         "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+    private static readonly NumberFormatInfo Numero = new()
+    {
+        NumberDecimalSeparator = ",",
+        NumberGroupSeparator = ".",
+    };
+
+    public static string Moeda(decimal valor) => "R$ " + valor.ToString("#,##0.00", Numero);
+
+    public static string DiaSemanaCurto(DateOnly data) => DiasCurtos[(int)data.DayOfWeek];
+
+    public static string DiaMes(DateOnly data) => $"{data.Day:00}/{data.Month:00}";
+
+    public static string Hora(TimeOnly hora) => $"{hora.Hour:00}:{hora.Minute:00}";
+
+    /// <summary>Ex.: "quinta-feira, 17 de dezembro às 14:00".</summary>
+    public static string DataHoraLonga(DateTime momento) =>
+        $"{DiasLongos[(int)momento.DayOfWeek]}, {momento.Day} de {Meses[momento.Month - 1]} às {Hora(TimeOnly.FromDateTime(momento))}";
+}
