@@ -1,0 +1,192 @@
+@page "/"
+@inject AgendaService Agenda
+@inject IJSRuntime JS
+
+<PageTitle>@DadosClinica.Nome · @DadosClinica.Subtitulo</PageTitle>
+
+<div class="faixa-demo">
+    Projeto fictício de portfólio · desenvolvido em C# com Blazor WebAssembly (.NET 10)
+</div>
+
+<header class="topo">
+    <nav class="container nav" aria-label="Principal">
+        <a href="#inicio" class="marca"><span>🌿</span> @DadosClinica.Nome</a>
+        <button type="button" class="menu-btn" aria-label="Abrir menu" aria-expanded="@menuAberto"
+                @onclick="() => menuAberto = !menuAberto">☰</button>
+        <ul class="links @(menuAberto ? "aberto" : null)" @onclick="() => menuAberto = false">
+            <li><a href="#servicos">Atendimentos</a></li>
+            <li><a href="#equipe">Equipe</a></li>
+            <li><a href="#como-funciona">Como funciona</a></li>
+            <li><a href="#duvidas">Dúvidas</a></li>
+            <li><a href="#agendar" class="btn btn-peq">Agendar</a></li>
+        </ul>
+    </nav>
+</header>
+
+<main>
+    <section id="inicio" class="hero">
+        <div class="container hero-grid">
+            <div>
+                <p class="selo">@DadosClinica.Subtitulo · presencial e online</p>
+                <h1>Um lugar seguro para cuidar de você</h1>
+                <p class="lead">
+                    Psicoterapia para adultos, casais e crianças, com escuta sem julgamentos e
+                    profissionais registrados no Conselho Regional de Psicologia.
+                </p>
+                <div class="acoes">
+                    <a href="#agendar" class="btn">Agendar primeira sessão</a>
+                    <a href="#servicos" class="btn btn-sec">Conhecer atendimentos</a>
+                </div>
+                <ul class="destaques">
+                    <li><strong>@Agenda.Profissionais.Count</strong> psicólogos</li>
+                    <li><strong>@Agenda.Servicos.Count</strong> tipos de atendimento</li>
+                    <li><strong>100%</strong> sigiloso</li>
+                </ul>
+            </div>
+            <div class="hero-arte" aria-hidden="true">
+                <div class="bolha b1"></div>
+                <div class="bolha b2"></div>
+                <div class="hero-cartao">
+                    <span>🌿</span>
+                    <p>"Cuidar da mente também é cuidar da saúde."</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="servicos" class="secao">
+        <div class="container">
+            <h2 class="titulo">Atendimentos</h2>
+            <p class="subtitulo">Escolha o acompanhamento que faz sentido para o seu momento.</p>
+            <div class="grade">
+                @foreach (var s in Agenda.Servicos)
+                {
+                    var proximo = proximos.GetValueOrDefault(s.Id);
+                    <article class="cartao">
+                        <span class="cartao-icone">@s.Icone</span>
+                        <h3>@s.Nome</h3>
+                        <p>@s.Descricao</p>
+                        <ul class="meta">
+                            <li>⏱ @s.DuracaoMinutos min</li>
+                            <li>@(s.PermiteOnline ? "🏠 Presencial ou 💻 online" : "🏠 Somente presencial")</li>
+                            <li>💳 @Formatos.Moeda(s.Valor)</li>
+                        </ul>
+                        @if (proximo is not null)
+                        {
+                            <p class="proximo">Próximo horário: <strong>@Formatos.DataHoraLonga(proximo.Value.Inicio)</strong></p>
+                        }
+                        <button type="button" class="btn btn-sec" @onclick="() => AgendarServico(s.Id)">Agendar</button>
+                    </article>
+                }
+            </div>
+        </div>
+    </section>
+
+    <section id="equipe" class="secao secao-alt">
+        <div class="container">
+            <h2 class="titulo">Nossa equipe</h2>
+            <p class="subtitulo">Profissionais com abordagens diferentes, para encontrar quem combina com você.</p>
+            <div class="grade grade-3">
+                @foreach (var p in Agenda.Profissionais)
+                {
+                    <article class="cartao pessoa">
+                        <span class="avatar">@p.Iniciais</span>
+                        <h3>@p.Nome</h3>
+                        <p class="registro">@p.Registro</p>
+                        <p class="abordagem">@p.Abordagem</p>
+                        <p>@p.Bio</p>
+                        <ul class="tags">
+                            @foreach (var id in p.ServicoIds)
+                            {
+                                <li>@Agenda.BuscarServico(id)?.Nome</li>
+                            }
+                        </ul>
+                    </article>
+                }
+            </div>
+        </div>
+    </section>
+
+    <section id="como-funciona" class="secao">
+        <div class="container">
+            <h2 class="titulo">Como funciona</h2>
+            <ol class="etapas">
+                <li><span>1</span><h3>Agende</h3><p>Escolha atendimento, profissional e horário aqui mesmo no site.</p></li>
+                <li><span>2</span><h3>Primeira conversa</h3><p>Na primeira sessão você conta o que está vivendo e tira suas dúvidas.</p></li>
+                <li><span>3</span><h3>Acompanhamento</h3><p>Vocês definem juntos a frequência e os objetivos do processo.</p></li>
+            </ol>
+        </div>
+    </section>
+
+    <section id="agendar" class="secao secao-alt">
+        <div class="container estreito">
+            <h2 class="titulo">Agende sua sessão</h2>
+            <p class="subtitulo">
+                Horários com no mínimo 12 horas de antecedência, até @AgendaService.DiasAFrente dias à frente.
+                Feriados nacionais já ficam de fora.
+            </p>
+            <FormularioAgendamento @ref="agendamento" />
+        </div>
+    </section>
+
+    <section id="duvidas" class="secao">
+        <div class="container estreito">
+            <h2 class="titulo">Dúvidas frequentes</h2>
+            <div class="faq">
+                @foreach (var (pergunta, resposta) in DadosClinica.Perguntas)
+                {
+                    <details>
+                        <summary>@pergunta</summary>
+                        <p>@resposta</p>
+                    </details>
+                }
+            </div>
+        </div>
+    </section>
+
+    <section class="emergencia">
+        <div class="container">
+            <p>
+                <strong>Precisa de ajuda agora?</strong> Em situação de crise, ligue <strong>188</strong> (CVV, 24 horas, gratuito)
+                ou procure o pronto-socorro mais próximo. Em emergência, ligue <strong>192</strong> (SAMU).
+            </p>
+        </div>
+    </section>
+</main>
+
+<footer id="contato" class="rodape">
+    <div class="container rodape-grid">
+        <div>
+            <p class="marca"><span>🌿</span> @DadosClinica.Nome</p>
+            <p>@DadosClinica.Subtitulo</p>
+        </div>
+        <div>
+            <h3>Contato</h3>
+            <p>📍 @DadosClinica.Endereco</p>
+            <p>📞 @DadosClinica.Telefone · 💬 @DadosClinica.WhatsApp</p>
+            <p>✉️ @DadosClinica.Email</p>
+        </div>
+        <div>
+            <h3>Horário</h3>
+            <p>@DadosClinica.Horario</p>
+        </div>
+    </div>
+    <p class="creditos">
+        Clínica, profissionais e contatos fictícios · projeto de portfólio de Ana Paula Mourão Greghi
+    </p>
+</footer>
+
+@code {
+    private FormularioAgendamento agendamento = null!;
+    private bool menuAberto;
+    private Dictionary<string, (Profissional Profissional, DateTime Inicio)?> proximos = [];
+
+    protected override void OnInitialized() =>
+        proximos = Agenda.Servicos.ToDictionary(s => s.Id, s => Agenda.ProximoHorario(s.Id));
+
+    private async Task AgendarServico(string servicoId)
+    {
+        agendamento.Selecionar(servicoId);
+        await JS.InvokeVoidAsync("rolarPara", "agendar");
+    }
+}

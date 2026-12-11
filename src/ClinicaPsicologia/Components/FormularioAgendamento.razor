@@ -1,0 +1,269 @@
+@inject AgendaService Agenda
+@inject IJSRuntime JS
+
+@if (confirmado is not null)
+{
+    <div class="confirmacao" role="status">
+        <div class="confirmacao-icone">✓</div>
+        <h3>Sessão agendada!</h3>
+        <p>
+            <strong>@confirmado.Servico.Nome</strong> com <strong>@confirmado.Profissional.Nome</strong><br />
+            @Formatos.DataHoraLonga(confirmado.Inicio) · @(confirmado.Modalidade == Modalidade.Online ? "Online" : "Presencial")
+        </p>
+        <p class="protocolo">Protocolo <strong>@confirmado.Protocolo</strong></p>
+        <p class="aviso">Isto é uma demonstração: nenhum dado foi enviado e nenhuma sessão foi marcada de verdade.</p>
+        <button type="button" class="btn btn-sec" @onclick="NovoAgendamento">Fazer outro agendamento</button>
+    </div>
+}
+else
+{
+    <EditForm EditContext="contexto" OnValidSubmit="Confirmar" class="agenda" novalidate>
+        <DataAnnotationsValidator />
+
+        <fieldset>
+            <legend><span class="passo">1</span> Qual atendimento?</legend>
+            <div class="opcoes opcoes-servico">
+                @foreach (var s in Agenda.Servicos)
+                {
+                    <button type="button" class="opcao @Ativo(modelo.ServicoId == s.Id)"
+                            aria-pressed="@(modelo.ServicoId == s.Id)" @onclick="() => EscolherServico(s.Id)">
+                        <span class="opcao-icone">@s.Icone</span>
+                        <strong>@s.Nome</strong>
+                        <small>@s.DuracaoMinutos min · @Formatos.Moeda(s.Valor)</small>
+                    </button>
+                }
+            </div>
+            <ValidationMessage For="() => modelo.ServicoId" />
+        </fieldset>
+
+        @if (servico is not null)
+        {
+            <fieldset>
+                <legend><span class="passo">2</span> Com quem e como?</legend>
+                <div class="opcoes">
+                    @foreach (var p in Agenda.ProfissionaisDo(servico.Id))
+                    {
+                        <button type="button" class="opcao opcao-linha @Ativo(modelo.ProfissionalId == p.Id)"
+                                aria-pressed="@(modelo.ProfissionalId == p.Id)" @onclick="() => EscolherProfissional(p.Id)">
+                            <span class="mini-avatar">@p.Iniciais</span>
+                            <span><strong>@p.Nome</strong><small>@p.Abordagem</small></span>
+                        </button>
+                    }
+                </div>
+                <ValidationMessage For="() => modelo.ProfissionalId" />
+
+                <div class="modalidades" role="radiogroup" aria-label="Modalidade">
+                    <button type="button" role="radio" class="chip @Ativo(modelo.Modalidade == Modalidade.Presencial)"
+                            aria-checked="@(modelo.Modalidade == Modalidade.Presencial)"
+                            @onclick="() => modelo.Modalidade = Modalidade.Presencial">🏠 Presencial</button>
+                    <button type="button" role="radio" class="chip @Ativo(modelo.Modalidade == Modalidade.Online)"
+                            aria-checked="@(modelo.Modalidade == Modalidade.Online)" disabled="@(!servico.PermiteOnline)"
+                            @onclick="() => modelo.Modalidade = Modalidade.Online">💻 Online</button>
+                    @if (!servico.PermiteOnline)
+                    {
+                        <small class="dica">@servico.Nome é feita apenas presencialmente.</small>
+                    }
+                </div>
+            </fieldset>
+        }
+
+        @if (servico is not null && modelo.ProfissionalId is not null)
+        {
+            <fieldset>
+                <legend><span class="passo">3</span> Quando?</legend>
+                @if (dias.Count == 0)
+                {
+                    <p class="dica">Sem horários livres nas próximas semanas. Tente outro profissional.</p>
+                }
+                else
+                {
+                    <div class="dias" aria-label="Dias disponíveis">
+                        @foreach (var d in dias)
+                        {
+                            <button type="button" class="dia @Ativo(modelo.Data == d)" aria-pressed="@(modelo.Data == d)"
+                                    @onclick="() => EscolherData(d)">
+                                <small>@Formatos.DiaSemanaCurto(d)</small>
+                                <strong>@Formatos.DiaMes(d)</strong>
+                            </button>
+                        }
+                    </div>
+                    <ValidationMessage For="() => modelo.Data" />
+                }
+
+                @if (modelo.Data is not null)
+                {
+                    <div class="horarios" aria-label="Horários livres">
+                        @foreach (var h in horarios)
+                        {
+                            <button type="button" class="chip @Ativo(modelo.Horario == h)" aria-pressed="@(modelo.Horario == h)"
+                                    @onclick="() => EscolherHorario(h)">@Formatos.Hora(h)</button>
+                        }
+                    </div>
+                    <ValidationMessage For="() => modelo.Horario" />
+                }
+            </fieldset>
+        }
+
+        @if (modelo.Horario is not null)
+        {
+            <fieldset>
+                <legend><span class="passo">4</span> Seus dados</legend>
+                <div class="campos">
+                    <label>
+                        Nome completo
+                        <InputText @bind-Value="modelo.Nome" autocomplete="name" />
+                        <ValidationMessage For="() => modelo.Nome" />
+                    </label>
+                    <label>
+                        E-mail
+                        <InputText type="email" @bind-Value="modelo.Email" autocomplete="email" />
+                        <ValidationMessage For="() => modelo.Email" />
+                    </label>
+                    <label>
+                        Telefone / WhatsApp
+                        <InputText type="tel" @bind-Value="modelo.Telefone" autocomplete="tel" placeholder="(43) 99999-9999" />
+                        <ValidationMessage For="() => modelo.Telefone" />
+                    </label>
+                    <label class="largo">
+                        Quer contar algo antes da sessão? <small>(opcional)</small>
+                        <InputTextArea @bind-Value="modelo.Mensagem" rows="3" maxlength="500" />
+                        <ValidationMessage For="() => modelo.Mensagem" />
+                    </label>
+                    <label class="largo consentimento">
+                        <InputCheckbox @bind-Value="modelo.ConsentimentoLgpd" />
+                        <span>Concordo que a clínica use meus dados apenas para este agendamento, conforme a LGPD.</span>
+                    </label>
+                    <ValidationMessage For="() => modelo.ConsentimentoLgpd" />
+                </div>
+
+                <div class="resumo-agenda">
+                    <p>
+                        <strong>@servico!.Nome</strong> · @Agenda.BuscarProfissional(modelo.ProfissionalId)?.Nome<br />
+                        @Formatos.DataHoraLonga(modelo.Data!.Value.ToDateTime(modelo.Horario.Value))
+                        · @(modelo.Modalidade == Modalidade.Online ? "Online" : "Presencial")
+                        · @Formatos.Moeda(servico.Valor)
+                    </p>
+                    <button type="submit" class="btn">Confirmar agendamento</button>
+                </div>
+            </fieldset>
+        }
+
+        @if (erros.Count > 0)
+        {
+            <ul class="erros" role="alert">
+                @foreach (var e in erros)
+                {
+                    <li>@e</li>
+                }
+            </ul>
+        }
+    </EditForm>
+}
+
+@code {
+    private SolicitacaoAgendamento modelo = new();
+    private EditContext contexto = null!;
+    private Servico? servico;
+    private IReadOnlyList<DateOnly> dias = [];
+    private IReadOnlyList<TimeOnly> horarios = [];
+    private IReadOnlyList<string> erros = [];
+    private Agendamento? confirmado;
+
+    protected override void OnInitialized() => contexto = new EditContext(modelo);
+
+    private static string? Ativo(bool ativo) => ativo ? "ativo" : null;
+
+    /// <summary>Chamado pelos cards de serviço da página para já começar com o serviço escolhido.</summary>
+    public void Selecionar(string servicoId)
+    {
+        if (confirmado is not null)
+            NovoAgendamento();
+        EscolherServico(servicoId);
+        StateHasChanged();
+    }
+
+    private void EscolherServico(string id)
+    {
+        servico = Agenda.BuscarServico(id);
+        modelo.ServicoId = id;
+        if (servico is { PermiteOnline: false })
+            modelo.Modalidade = Modalidade.Presencial;
+
+        var profissionais = Agenda.ProfissionaisDo(id);
+        if (!profissionais.Any(p => p.Id == modelo.ProfissionalId))
+            modelo.ProfissionalId = profissionais.Count == 1 ? profissionais[0].Id : null;
+
+        Alterado(nameof(modelo.ServicoId));
+        AtualizarDias();
+    }
+
+    private void EscolherProfissional(string id)
+    {
+        modelo.ProfissionalId = id;
+        Alterado(nameof(modelo.ProfissionalId));
+        AtualizarDias();
+    }
+
+    private void EscolherData(DateOnly data)
+    {
+        modelo.Data = data;
+        modelo.Horario = null;
+        horarios = Agenda.HorariosLivres(modelo.ProfissionalId, modelo.ServicoId, data);
+        Alterado(nameof(modelo.Data));
+    }
+
+    private void EscolherHorario(TimeOnly horario)
+    {
+        modelo.Horario = horario;
+        Alterado(nameof(modelo.Horario));
+    }
+
+    private void AtualizarDias()
+    {
+        dias = modelo.ProfissionalId is null ? [] : Agenda.DiasComHorario(modelo.ProfissionalId, modelo.ServicoId);
+        // mantém a data escolhida só se ela continuar disponível
+        if (modelo.Data is { } data && dias.Contains(data))
+        {
+            horarios = Agenda.HorariosLivres(modelo.ProfissionalId, modelo.ServicoId, data);
+            if (modelo.Horario is { } h && !horarios.Contains(h))
+                modelo.Horario = null;
+        }
+        else
+        {
+            modelo.Data = null;
+            modelo.Horario = null;
+            horarios = [];
+        }
+        erros = [];
+    }
+
+    private void Alterado(string campo) => contexto.NotifyFieldChanged(contexto.Field(campo));
+
+    private async Task Confirmar()
+    {
+        var resultado = Agenda.Agendar(modelo);
+        if (resultado.Sucesso)
+        {
+            confirmado = resultado.Agendamento;
+            erros = [];
+            StateHasChanged();
+            await JS.InvokeVoidAsync("rolarPara", "agendar"); // o formulário encolhe ao virar confirmação
+        }
+        else
+        {
+            erros = resultado.Erros;
+            AtualizarDias(); // o horário pode ter sido ocupado: recarrega a agenda
+        }
+    }
+
+    private void NovoAgendamento()
+    {
+        modelo = new SolicitacaoAgendamento();
+        contexto = new EditContext(modelo);
+        servico = null;
+        dias = [];
+        horarios = [];
+        erros = [];
+        confirmado = null;
+    }
+}
