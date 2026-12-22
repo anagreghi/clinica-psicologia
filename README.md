@@ -18,8 +18,20 @@ O C# roda direto no navegador, então o site é publicado como arquivos estátic
 - "Próximo horário disponível" em cada atendimento
 - Layout responsivo e acessível (navegação por teclado, `aria-*`, respeita "reduzir movimento")
 
-> Como é uma demonstração sem back-end, parte dos horários aparece ocupada de forma simulada e
-> nenhum dado sai do navegador.
+## Integração com a API
+
+O site lê os horários e grava os agendamentos na [clinica-api](https://github.com/anagreghi/clinica-api)
+quando `Api:Url` está preenchido em `src/ClinicaPsicologia/wwwroot/appsettings.json`:
+
+```json
+{ "Api": { "Url": "https://endereco-da-api" } }
+```
+
+- **Com a URL:** a reserva vai para o banco da API e o paciente recebe protocolo e código de acesso.
+  Se a API falhar, o site avisa e permite tentar de novo; nunca finge que agendou.
+- **Sem a URL:** agenda simulada. Parte dos horários aparece ocupada e nenhum dado sai do navegador.
+
+A origem do site precisa estar liberada no CORS da API (`Cors:Origens`).
 
 ## Tecnologias
 
@@ -33,7 +45,9 @@ src/ClinicaPsicologia/
   Components/FormularioAgendamento.razor
   Services/AgendaService.cs            regras de horários e agendamento
   Services/Feriados.cs                 feriados fixos e móveis
-  Services/OcupacaoAgenda.cs           agenda simulada (substituível por uma API real)
+  Services/AgendaOnline.cs             contrato da agenda e versão simulada
+  Services/AgendaApi.cs                agenda real, via clinica-api
+  Services/OcupacaoAgenda.cs           ocupação da agenda simulada
   Models/                              serviço, profissional, solicitação com validações
   Data/DadosClinica.cs                 conteúdo da clínica
 tests/ClinicaPsicologia.Tests/         testes das regras (xUnit)
@@ -48,8 +62,11 @@ Requer o [.NET SDK 10](https://dotnet.microsoft.com/download).
 
 ```bash
 dotnet test                              # testes
-dotnet run --project src/ClinicaPsicologia
+dotnet run --project src/ClinicaPsicologia   # http://localhost:5288
 ```
+
+Em desenvolvimento o site usa a API em `http://localhost:5190` (`appsettings.Development.json`), então
+suba a clinica-api antes. Para usar a agenda simulada, deixe `Api:Url` vazio nesse arquivo.
 
 ## Publicação
 

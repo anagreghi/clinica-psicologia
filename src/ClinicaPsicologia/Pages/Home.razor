@@ -1,5 +1,6 @@
 @page "/"
 @inject AgendaService Agenda
+@inject IAgendaOnline AgendaOnline
 @inject IJSRuntime JS
 
 <PageTitle>@DadosClinica.Nome · @DadosClinica.Subtitulo</PageTitle>
@@ -73,7 +74,7 @@
                         </ul>
                         @if (proximo is not null)
                         {
-                            <p class="proximo">Próximo horário: <strong>@Formatos.DataHoraLonga(proximo.Value.Inicio)</strong></p>
+                            <p class="proximo">Próximo horário: <strong>@Formatos.DataHoraLonga(proximo.Value)</strong></p>
                         }
                         <button type="button" class="btn btn-sec" @onclick="() => AgendarServico(s.Id)">Agendar</button>
                     </article>
@@ -179,14 +180,28 @@
 @code {
     private FormularioAgendamento agendamento = null!;
     private bool menuAberto;
-    private Dictionary<string, (Profissional Profissional, DateTime Inicio)?> proximos = [];
+    private readonly Dictionary<string, DateTime?> proximos = [];
 
-    protected override void OnInitialized() =>
-        proximos = Agenda.Servicos.ToDictionary(s => s.Id, s => Agenda.ProximoHorario(s.Id));
+    protected override Task OnInitializedAsync() => Task.WhenAll(Agenda.Servicos.Select(s => CarregarProximo(s.Id)));
+
+    private async Task CarregarProximo(string servicoId)
+    {
+        try
+        {
+            var livres = await AgendaOnline.DisponibilidadeAsync(servicoId);
+            proximos[servicoId] = livres.Count == 0 ? null : livres.Min(h => h.Data.ToDateTime(h.Horarios.Min()));
+            StateHasChanged();
+        }
+        catch (AgendaIndisponivelException)
+        {
+            // o "próximo horário" é só um extra do card; o formulário mostra o erro e permite tentar de novo
+        }
+    }
 
     private async Task AgendarServico(string servicoId)
     {
-        agendamento.Selecionar(servicoId);
+        var carga = agendamento.Selecionar(servicoId);
         await JS.InvokeVoidAsync("rolarPara", "agendar");
+        await carga;
     }
 }

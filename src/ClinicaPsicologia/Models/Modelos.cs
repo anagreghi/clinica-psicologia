@@ -38,7 +38,8 @@ public sealed record Agendamento(
     Profissional Profissional,
     DateTime Inicio,
     Modalidade Modalidade,
-    string NomePaciente);
+    string NomePaciente,
+    string? CodigoAcesso = null);
 
 public sealed record ResultadoAgendamento(Agendamento? Agendamento, IReadOnlyList<string> Erros)
 {
