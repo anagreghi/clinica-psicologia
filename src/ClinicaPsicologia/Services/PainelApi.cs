@@ -19,6 +19,16 @@ public sealed record SessaoPainel(
     DateTime Inicio, DateTime Fim, Modalidade Modalidade,
     string NomePaciente, string Email, string Telefone, string? Mensagem);
 
+/// <summary>Período em que o profissional não atende. Sem horas, é o dia inteiro.</summary>
+public sealed record Bloqueio(int Id, string ProfissionalId, DateOnly De, DateOnly Ate, TimeOnly? HoraInicio, TimeOnly? HoraFim);
+
+public sealed record NovoBloqueio(string ProfissionalId, DateOnly De, DateOnly Ate, TimeOnly? HoraInicio, TimeOnly? HoraFim);
+
+public sealed record BloqueioCriado(Bloqueio Bloqueio, int SessoesMarcadas);
+
+/// <summary>A API recusou os dados; a mensagem diz o que corrigir.</summary>
+public sealed class DadosRecusadosException(string mensagem) : Exception(mensagem);
+
 /// <summary>Quem entrou. Sem profissional é a administração, que vê a agenda de todos.</summary>
 public sealed record AcessoEquipe(string Token, string? ProfissionalId)
 {
@@ -50,7 +60,7 @@ public sealed class PainelApi(HttpClient? http)
             if (resposta.StatusCode == HttpStatusCode.TooManyRequests)
                 return "Muitas tentativas. Aguarde um minuto.";
             if (resposta.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.BadRequest)
-                return "Senha incorreta.";
+                return "Usuário ou senha incorretos.";
             resposta.EnsureSuccessStatusCode();
             Acesso = await resposta.Content.ReadFromJsonAsync<AcessoEquipe>(Json);
             return null;
@@ -69,13 +79,23 @@ public sealed class PainelApi(HttpClient? http)
     public Task<SessaoPainel> CancelarAsync(string protocolo) =>
         EnviarAsync<SessaoPainel>(HttpMethod.Post, $"api/painel/agendamentos/{Uri.EscapeDataString(protocolo)}/cancelar");
 
-    private async Task<T> EnviarAsync<T>(HttpMethod metodo, string rota)
+    public async Task<IReadOnlyList<Bloqueio>> ListarBloqueiosAsync() =>
+        await EnviarAsync<List<Bloqueio>>(HttpMethod.Get, "api/painel/bloqueios");
+
+    public Task<BloqueioCriado> BloquearAsync(NovoBloqueio novo) =>
+        EnviarAsync<BloqueioCriado>(HttpMethod.Post, "api/painel/bloqueios", novo);
+
+    public Task DesbloquearAsync(int id) => EnviarAsync<object?>(HttpMethod.Delete, $"api/painel/bloqueios/{id}");
+
+    private async Task<T> EnviarAsync<T>(HttpMethod metodo, string rota, object? corpo = null)
     {
         var acesso = Acesso;
         try
         {
             using var pedido = new HttpRequestMessage(metodo, rota);
             pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", acesso?.Token);
+            if (corpo is not null)
+                pedido.Content = JsonContent.Create(corpo, options: Json);
             using var resposta = await http!.SendAsync(pedido);
             if (resposta.StatusCode == HttpStatusCode.Unauthorized)
             {
@@ -83,6 +103,15 @@ public sealed class PainelApi(HttpClient? http)
                     Sair();
                 throw new AcessoNegadoException();
             }
+            if (resposta.StatusCode == HttpStatusCode.BadRequest)
+            {
+                var problema = await resposta.Content.ReadFromJsonAsync<ProblemaDto>(Json);
+                throw new DadosRecusadosException(
+                    problema?.Errors?.Values.SelectMany(e => e).FirstOrDefault() ?? "Confira os dados e tente de novo.");
+            }
+            // bloqueio que já não existe: o resultado pedido é o mesmo
+            if (resposta.StatusCode == HttpStatusCode.NoContent || (metodo == HttpMethod.Delete && resposta.StatusCode == HttpStatusCode.NotFound))
+                return default!;
             resposta.EnsureSuccessStatusCode();
             return (await resposta.Content.ReadFromJsonAsync<T>(Json))!;
         }
@@ -91,4 +120,6 @@ public sealed class PainelApi(HttpClient? http)
             throw new AgendaIndisponivelException("Não foi possível falar com a API. Tente de novo.", e);
         }
     }
+
+    private sealed record ProblemaDto(Dictionary<string, string[]>? Errors);
 }

@@ -28,14 +28,8 @@
     {
         <form class="painel-login" @onsubmit="Entrar">
             <label>
-                Quem está entrando
-                <select @bind="usuario">
-                    <option value="adm">Administração</option>
-                    @foreach (var p in Agenda.Profissionais)
-                    {
-                        <option value="@p.Id">@p.Nome</option>
-                    }
-                </select>
+                Usuário
+                <input type="text" @bind="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="50" required />
             </label>
             <label>
                 Senha
@@ -76,6 +70,56 @@
         {
             <p class="validation-message" role="alert">@erro</p>
         }
+
+        <details class="painel-bloqueios">
+            <summary>Datas e horários sem atendimento@(BloqueiosVisiveis.Count > 0 ? $" ({BloqueiosVisiveis.Count})" : null)</summary>
+            <p class="dica">O que você marcar aqui some da tela de agendamento do paciente.</p>
+            <form class="painel-filtros" @onsubmit="Bloquear">
+                @if (Api.Acesso!.Administrador)
+                {
+                    <label>
+                        Quem não vai atender
+                        <select @bind="bloqueioDe" required>
+                            <option value="">Escolha</option>
+                            @foreach (var p in Agenda.Profissionais)
+                            {
+                                <option value="@p.Id">@p.Nome</option>
+                            }
+                        </select>
+                    </label>
+                }
+                <label>De <input type="date" @bind="de" required /></label>
+                <label>Até <input type="date" @bind="ate" min="@de?.ToString("yyyy-MM-dd")" /></label>
+                <label class="painel-check"><input type="checkbox" @bind="diaInteiro" /> Dia inteiro</label>
+                @if (!diaInteiro)
+                {
+                    <label>Das <input type="time" @bind="horaInicio" required /></label>
+                    <label>Às <input type="time" @bind="horaFim" required /></label>
+                }
+                <button type="submit" class="btn" disabled="@ocupado">Bloquear</button>
+            </form>
+            @if (!diaInteiro)
+            {
+                <p class="dica">O horário vale para cada dia do período.</p>
+            }
+            @if (erroBloqueio is not null)
+            {
+                <p class="validation-message" role="alert">@erroBloqueio</p>
+            }
+            @if (avisoBloqueio is not null)
+            {
+                <p class="painel-aviso" role="status">@avisoBloqueio</p>
+            }
+            <ul>
+                @foreach (var b in BloqueiosVisiveis)
+                {
+                    <li @key="b.Id">
+                        <span>@Formatos.Periodo(b.De, b.Ate, b.HoraInicio, b.HoraFim)@(Api.Acesso!.Administrador ? $" · {Agenda.BuscarProfissional(b.ProfissionalId)?.Nome}" : null)</span>
+                        <button type="button" class="btn btn-sec" disabled="@ocupado" @onclick="() => Desbloquear(b.Id)">Liberar</button>
+                    </li>
+                }
+            </ul>
+        </details>
 
         @if (sessoes is null)
         {
@@ -130,13 +174,26 @@
 
     private readonly CancellationTokenSource fim = new();
     private IReadOnlyList<SessaoPainel>? sessoes;
-    private string usuario = "adm";
+    private string usuario = "";
     private string senha = "";
     private string profissionalId = "";
     private bool mostrarCanceladas;
     private bool ocupado;
     private string? erro;
     private string? aConfirmar;
+
+    private IReadOnlyList<Bloqueio> bloqueios = [];
+    private string bloqueioDe = "";
+    private DateOnly? de;
+    private DateOnly? ate;
+    private bool diaInteiro = true;
+    private TimeOnly? horaInicio;
+    private TimeOnly? horaFim;
+    private string? erroBloqueio;
+    private string? avisoBloqueio;
+
+    private List<Bloqueio> BloqueiosVisiveis =>
+        [.. bloqueios.Where(b => profissionalId == "" || b.ProfissionalId == profissionalId)];
 
     private Profissional? ProfissionalLogado => Agenda.Profissionais.FirstOrDefault(p => p.Id == Api.Acesso?.ProfissionalId);
 
@@ -170,6 +227,10 @@
         Api.Sair();
         sessoes = null;
         profissionalId = "";
+        bloqueios = [];
+        bloqueioDe = "";
+        LimparFormulario();
+        erroBloqueio = avisoBloqueio = null;
         erro = null;
         aConfirmar = null;
     }
@@ -178,9 +239,63 @@
     {
         var acesso = Api.Acesso;
         var lista = await Api.ListarAsync();
+        var periodos = await Api.ListarBloqueiosAsync();
         if (Api.Acesso == acesso) // pode ter saído, ou outra pessoa entrado, enquanto carregava
+        {
             sessoes = lista;
+            bloqueios = periodos;
+        }
     });
+
+    private async Task Bloquear()
+    {
+        if (ocupado || de is null)
+            return;
+        ocupado = true;
+        erroBloqueio = avisoBloqueio = null;
+        var gravou = false;
+        await Tentar(async () =>
+        {
+            try
+            {
+                var criado = await Api.BloquearAsync(new NovoBloqueio(
+                    Api.Acesso!.ProfissionalId ?? bloqueioDe, de.Value, ate ?? de.Value,
+                    diaInteiro ? null : horaInicio, diaInteiro ? null : horaFim));
+                gravou = true;
+                LimparFormulario();
+                avisoBloqueio = criado.SessoesMarcadas switch
+                {
+                    0 => "Período bloqueado.",
+                    1 => "Período bloqueado. Já havia 1 sessão marcada nele: ela continua valendo até você cancelar.",
+                    var n => $"Período bloqueado. Já havia {n} sessões marcadas nele: elas continuam valendo até você cancelar.",
+                };
+            }
+            catch (DadosRecusadosException e)
+            {
+                erroBloqueio = e.Message;
+            }
+        });
+        ocupado = false;
+        if (gravou)
+            await Carregar();
+    }
+
+    private async Task Desbloquear(int id)
+    {
+        ocupado = true;
+        avisoBloqueio = null;
+        await Tentar(() => Api.DesbloquearAsync(id));
+        ocupado = false;
+        if (erro is null)
+            await Carregar();
+    }
+
+    private void LimparFormulario()
+    {
+        de = ate = null;
+        horaInicio = horaFim = null;
+        diaInteiro = true;
+    }
 
     private async Task Cancelar(string protocolo)
     {

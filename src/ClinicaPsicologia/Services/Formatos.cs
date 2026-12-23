@@ -29,6 +29,13 @@ public static class Formatos
 
     public static string Hora(TimeOnly hora) => $"{hora.Hour:00}:{hora.Minute:00}";
 
+    /// <summary>Ex.: "sáb 02/01 a dom 10/01 · dia inteiro" ou "qua 13/01 · 14:00 às 18:00".</summary>
+    public static string Periodo(DateOnly de, DateOnly ate, TimeOnly? horaInicio, TimeOnly? horaFim)
+    {
+        var dias = $"{DiaSemanaCurto(de)} {DiaMes(de)}" + (ate == de ? "" : $" a {DiaSemanaCurto(ate)} {DiaMes(ate)}");
+        return horaInicio is { } i && horaFim is { } f ? $"{dias} · {Hora(i)} às {Hora(f)}" : $"{dias} · dia inteiro";
+    }
+
     /// <summary>Ex.: "quinta-feira, 17 de dezembro às 14:00".</summary>
     public static string DataHoraLonga(DateTime momento) =>
         $"{DataLonga(DateOnly.FromDateTime(momento))} às {Hora(TimeOnly.FromDateTime(momento))}";

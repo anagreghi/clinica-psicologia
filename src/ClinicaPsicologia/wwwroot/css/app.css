@@ -218,7 +218,7 @@ button { font: inherit; }
 .painel-sair { padding: 0.4rem 1.1rem; }
 .painel-login { display: grid; gap: 1rem; max-width: 340px; margin: 2rem auto; }
 .painel-login label, .painel-filtros label { display: grid; gap: 0.3rem; font-weight: 500; }
-.painel-login input, .painel-login select, .painel-filtros select {
+.painel-login input, .painel-filtros select, .painel-filtros input:not([type="checkbox"]) {
     font: inherit; padding: 0.6rem 0.8rem; border: 1.5px solid var(--borda); border-radius: 10px;
     background: var(--branco); color: var(--texto);
 }
@@ -226,6 +226,14 @@ button { font: inherit; }
 .painel-filtros .painel-check { display: flex; align-items: center; gap: 0.5rem; padding-bottom: 0.6rem; }
 .painel-check input { width: 18px; height: 18px; accent-color: var(--verde); }
 .painel-filtros .dica { margin-left: auto; padding-bottom: 0.6rem; }
+.painel-bloqueios { border: 1px solid var(--borda); border-radius: 12px; padding: 1rem 1.2rem; margin-bottom: 1.5rem; }
+.painel-bloqueios summary { cursor: pointer; font-weight: 600; color: var(--verde-escuro); }
+.painel-bloqueios .painel-filtros { margin: 1rem 0 0.6rem; }
+.painel-bloqueios .btn { padding: 0.5rem 1.2rem; }
+.painel-bloqueios ul { list-style: none; }
+.painel-bloqueios li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--borda); }
+.painel-bloqueios li:first-child { margin-top: 1rem; }
+.painel-aviso { background: var(--areia); border-radius: 8px; padding: 0.5rem 0.8rem; }
 .painel-vazio { background: var(--areia); border-radius: 12px; padding: 2rem; text-align: center; }
 .painel-dia { margin-top: 2rem; display: grid; gap: 0.7rem; }
 .painel-dia h2 { font-size: 1.2rem; color: var(--verde-escuro); }

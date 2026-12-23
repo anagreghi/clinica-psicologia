@@ -32,7 +32,8 @@ quando `Api:Url` está preenchido em `src/ClinicaPsicologia/wwwroot/appsettings.
 - **Sem a URL:** agenda simulada. Parte dos horários aparece ocupada e nenhum dado sai do navegador.
 
 Com a API ligada, a equipe da clínica usa o **painel** em `/painel`: vê as sessões por dia e cancela.
-Cada profissional entra com a própria senha e vê só a sua agenda; a administração vê todas e filtra por
+Cada profissional entra com usuário e senha, vê só a sua agenda e marca as datas e horários em que não atende,
+que somem da tela de agendamento; a administração vê todas e filtra por
 profissional. As senhas ficam na API, que também aplica a restrição. A tela se atualiza sozinha a cada 15 segundos.
 
 A origem do site precisa estar liberada no CORS da API (`Cors:Origens`).
