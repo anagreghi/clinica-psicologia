@@ -19,6 +19,12 @@ public sealed record SessaoPainel(
     DateTime Inicio, DateTime Fim, Modalidade Modalidade,
     string NomePaciente, string Email, string Telefone, string? Mensagem);
 
+/// <summary>Quem entrou. Sem profissional é a administração, que vê a agenda de todos.</summary>
+public sealed record AcessoEquipe(string Token, string? ProfissionalId)
+{
+    public bool Administrador => ProfissionalId is null;
+}
+
 /// <summary>O acesso venceu ou não existe: é preciso entrar de novo.</summary>
 public sealed class AcessoNegadoException() : Exception("Sua sessão expirou. Entre de novo.");
 
@@ -30,24 +36,23 @@ public sealed class PainelApi(HttpClient? http)
         Converters = { new JsonStringEnumConverter() },
     };
 
-    private string? _token;
-
     /// <summary>Falso quando o site está sem API (agenda simulada).</summary>
     public bool Disponivel => http is not null;
-    public bool Autenticado => _token is not null;
+    public bool Autenticado => Acesso is not null;
+    public AcessoEquipe? Acesso { get; private set; }
 
     /// <returns>Mensagem de erro, ou null se entrou.</returns>
-    public async Task<string?> EntrarAsync(string senha)
+    public async Task<string?> EntrarAsync(string usuario, string senha)
     {
         try
         {
-            using var resposta = await http!.PostAsJsonAsync("api/painel/login", new { senha }, Json);
+            using var resposta = await http!.PostAsJsonAsync("api/painel/login", new { usuario, senha }, Json);
             if (resposta.StatusCode == HttpStatusCode.TooManyRequests)
                 return "Muitas tentativas. Aguarde um minuto.";
             if (resposta.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.BadRequest)
                 return "Senha incorreta.";
             resposta.EnsureSuccessStatusCode();
-            _token = (await resposta.Content.ReadFromJsonAsync<LoginDto>(Json))!.Token;
+            Acesso = await resposta.Content.ReadFromJsonAsync<AcessoEquipe>(Json);
             return null;
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException)
@@ -56,7 +61,7 @@ public sealed class PainelApi(HttpClient? http)
         }
     }
 
-    public void Sair() => _token = null;
+    public void Sair() => Acesso = null;
 
     public async Task<IReadOnlyList<SessaoPainel>> ListarAsync() =>
         await EnviarAsync<List<SessaoPainel>>(HttpMethod.Get, "api/painel/agendamentos");
@@ -66,14 +71,16 @@ public sealed class PainelApi(HttpClient? http)
 
     private async Task<T> EnviarAsync<T>(HttpMethod metodo, string rota)
     {
+        var acesso = Acesso;
         try
         {
             using var pedido = new HttpRequestMessage(metodo, rota);
-            pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+            pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", acesso?.Token);
             using var resposta = await http!.SendAsync(pedido);
             if (resposta.StatusCode == HttpStatusCode.Unauthorized)
             {
-                Sair();
+                if (Acesso == acesso) // outra pessoa pode ter entrado enquanto a resposta vinha
+                    Sair();
                 throw new AcessoNegadoException();
             }
             resposta.EnsureSuccessStatusCode();
@@ -84,6 +91,4 @@ public sealed class PainelApi(HttpClient? http)
             throw new AgendaIndisponivelException("Não foi possível falar com a API. Tente de novo.", e);
         }
     }
-
-    private sealed record LoginDto(string Token);
 }
