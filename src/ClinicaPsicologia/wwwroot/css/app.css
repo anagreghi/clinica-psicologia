@@ -212,7 +212,41 @@ button { font: inherit; }
 .protocolo { background: var(--verde-claro); padding: 0.4rem 1rem; border-radius: 999px; }
 .aviso { color: var(--suave); font-size: 0.85rem; max-width: 46ch; }
 
+/* ---------- painel da clínica ---------- */
+.painel { padding-block: 3rem; min-height: 80vh; }
+.painel h1 { font-size: 2rem; }
+.painel-sair { padding: 0.4rem 1.1rem; }
+.painel-login { display: grid; gap: 1rem; max-width: 340px; margin: 2rem auto; }
+.painel-login label, .painel-filtros label { display: grid; gap: 0.3rem; font-weight: 500; }
+.painel-login input, .painel-filtros select {
+    font: inherit; padding: 0.6rem 0.8rem; border: 1.5px solid var(--borda); border-radius: 10px;
+    background: var(--branco); color: var(--texto);
+}
+.painel-filtros { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem 1.5rem; margin: 1.5rem 0; }
+.painel-filtros .painel-check { display: flex; align-items: center; gap: 0.5rem; padding-bottom: 0.6rem; }
+.painel-check input { width: 18px; height: 18px; accent-color: var(--verde); }
+.painel-filtros .dica { margin-left: auto; padding-bottom: 0.6rem; }
+.painel-vazio { background: var(--areia); border-radius: 12px; padding: 2rem; text-align: center; }
+.painel-dia { margin-top: 2rem; display: grid; gap: 0.7rem; }
+.painel-dia h2 { font-size: 1.2rem; color: var(--verde-escuro); }
+.sessao {
+    display: flex; align-items: center; gap: 1.2rem; border: 1px solid var(--borda); border-radius: 12px; padding: 1rem 1.2rem;
+}
+.sessao-hora { font-size: 1.3rem; font-weight: 600; color: var(--verde-escuro); min-width: 5.5rem; }
+.sessao-hora small { display: block; font-size: 0.8rem; font-weight: 400; color: var(--suave); }
+.sessao-dados { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sessao-dados h3 { font-size: 1.05rem; }
+.sessao-msg { background: var(--areia); border-radius: 8px; padding: 0.4rem 0.7rem; margin-top: 0.4rem; font-size: 0.92rem; }
+.sessao-acoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.sessao .btn { padding: 0.4rem 1rem; }
+.sessao.cancelada { background: var(--areia); }
+.sessao.cancelada h3 { text-decoration: line-through; }
+.btn-perigo { background: #a53f28; border-color: #a53f28; }
+.btn-perigo:hover { background: #8a3320; border-color: #8a3320; }
+@media (max-width: 600px) { .sessao { flex-wrap: wrap; } .sessao-dados { flex-basis: 100%; order: 1; } .sessao > .btn, .sessao-acoes { order: 2; } }
+
 /* ---------- rodapé ---------- */
+.link-equipe { color: #fff; text-decoration: underline; }
 .rodape { background: var(--verde-escuro); color: #dfe8e2; padding: 3.5rem 0 1.5rem; }
 .rodape .marca { color: #fff; }
 .rodape h3 { color: #fff; font-size: 1.05rem; margin-bottom: 0.6rem; }

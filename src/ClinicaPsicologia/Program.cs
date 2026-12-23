@@ -21,17 +21,18 @@ var urlApi = builder.Configuration["Api:Url"];
 if (string.IsNullOrWhiteSpace(urlApi))
 {
     builder.Services.AddSingleton<IAgendaOnline, AgendaSimulada>();
+    builder.Services.AddSingleton(new PainelApi(null));
 }
 else
 {
-    builder.Services.AddSingleton<IAgendaOnline>(sp => new AgendaApi(
-        new HttpClient
-        {
-            BaseAddress = new Uri(urlApi.TrimEnd('/') + "/"),
-            // no plano gratuito do Render a primeira chamada pode levar cerca de 1 minuto
-            Timeout = TimeSpan.FromSeconds(120),
-        },
-        sp.GetRequiredService<AgendaService>()));
+    var http = new HttpClient
+    {
+        BaseAddress = new Uri(urlApi.TrimEnd('/') + "/"),
+        // no plano gratuito do Render a primeira chamada pode levar cerca de 1 minuto
+        Timeout = TimeSpan.FromSeconds(120),
+    };
+    builder.Services.AddSingleton<IAgendaOnline>(sp => new AgendaApi(http, sp.GetRequiredService<AgendaService>()));
+    builder.Services.AddSingleton(new PainelApi(http));
 }
 
 await builder.Build().RunAsync();

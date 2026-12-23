@@ -31,5 +31,9 @@ public static class Formatos
 
     /// <summary>Ex.: "quinta-feira, 17 de dezembro às 14:00".</summary>
     public static string DataHoraLonga(DateTime momento) =>
-        $"{DiasLongos[(int)momento.DayOfWeek]}, {momento.Day} de {Meses[momento.Month - 1]} às {Hora(TimeOnly.FromDateTime(momento))}";
+        $"{DataLonga(DateOnly.FromDateTime(momento))} às {Hora(TimeOnly.FromDateTime(momento))}";
+
+    /// <summary>Ex.: "quinta-feira, 17 de dezembro".</summary>
+    public static string DataLonga(DateOnly data) =>
+        $"{DiasLongos[(int)data.DayOfWeek]}, {data.Day} de {Meses[data.Month - 1]}";
 }
