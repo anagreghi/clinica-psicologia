@@ -7,11 +7,20 @@
     <title>Acolher · Clínica de Psicologia</title>
     <meta name="description" content="Psicoterapia individual, de casal e infantil, presencial e online. Agende sua sessão." />
     <meta name="theme-color" content="#4f6f5c" />
+    <!--
+        Segurança. O GitHub Pages não deixa configurar cabeçalhos HTTP, então a CSP vai aqui.
+        - script-src: só arquivos do próprio site; 'wasm-unsafe-eval' é o mínimo que o navegador exige para compilar
+          o WebAssembly do .NET e não libera eval de JavaScript. Nenhum script inline (nem importmap).
+        - style-src: só app.css; o site não usa estilo inline.
+        - connect-src: o próprio site e a clinica-api (Api:Url em appsettings.json). O endereço de desenvolvimento
+          (localhost) é retirado na publicação, em .github/workflows/deploy.yml.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://acolher-api-ze21.onrender.com http://localhost:5190; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta name="referrer" content="no-referrer" />
     <base href="/" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>" />
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="css/app.css" />
-    <script type="importmap"></script>
 </head>
 
 <body>
@@ -32,13 +41,7 @@
         <a href="." class="reload">Recarregar</a>
         <span class="dismiss">🗙</span>
     </div>
-    <script>
-        // usado pelo C# (IJSRuntime) para rolar até uma seção
-        window.rolarPara = function (id) {
-            var el = document.getElementById(id);
-            if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-        };
-    </script>
+    <script src="js/site.js"></script>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
 </body>
 
