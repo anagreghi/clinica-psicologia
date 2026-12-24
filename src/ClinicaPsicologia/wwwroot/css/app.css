@@ -309,3 +309,20 @@ button { font: inherit; }
 
 /* o roteador do Blazor foca o h1 ao abrir a página (leitores de tela); não precisa de contorno */
 h1:focus { outline: none; }
+
+/* ---------- painel: entrada com passkey, segurança e confirmação de identidade ---------- */
+.painel-login > .btn { justify-self: stretch; }
+.painel-alternativa { border-top: 1px solid var(--borda); padding-top: 1rem; }
+.painel-alternativa summary { cursor: pointer; font-weight: 600; color: var(--verde-escuro); }
+.painel-login-senha { display: grid; gap: 1rem; margin-top: 1rem; }
+.painel-login-senha label { display: grid; gap: 0.3rem; font-weight: 500; }
+.painel-login-senha input {
+    font: inherit; padding: 0.6rem 0.8rem; border: 1.5px solid var(--borda); border-radius: 10px;
+    background: var(--branco); color: var(--texto);
+}
+.painel-login-senha .dica { font-weight: 400; }
+.painel-seguranca li span { display: grid; gap: 0.1rem; }
+.painel-sair-todos { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 1rem; }
+.painel-dialogo-fundo { position: fixed; inset: 0; background: rgb(0 0 0 / 0.45); display: grid; place-items: center; padding: 1rem; z-index: 50; }
+.painel-dialogo { background: var(--branco); border-radius: 14px; padding: 1.5rem; width: min(380px, 100%); display: grid; gap: 0.9rem; box-shadow: 0 20px 50px rgb(0 0 0 / 0.25); }
+.painel-dialogo h2 { font-size: 1.3rem; }

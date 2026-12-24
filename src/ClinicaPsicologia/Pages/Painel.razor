@@ -1,7 +1,9 @@
 @page "/painel"
-@implements IDisposable
+@implements IAsyncDisposable
 @inject PainelApi Api
 @inject AgendaService Agenda
+@inject TimeProvider Relogio
+@inject IJSRuntime JS
 
 <PageTitle>Painel · @DadosClinica.Nome</PageTitle>
 
@@ -12,7 +14,7 @@
         <a href="" class="marca"><span>🌿</span> @DadosClinica.Nome</a>
         @if (Api.Autenticado)
         {
-            <button type="button" class="btn btn-sec painel-sair" @onclick="Sair">Sair</button>
+            <button type="button" class="btn btn-sec painel-sair" @onclick="SairAsync">Sair</button>
         }
     </div>
 </header>
@@ -26,16 +28,20 @@
     }
     else if (!Api.Autenticado)
     {
-        <form class="painel-login" @onsubmit="Entrar">
-            <label>
-                Usuário
-                <input type="text" @bind="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="50" required />
-            </label>
-            <label>
-                Senha
-                <input type="password" @bind="senha" autocomplete="current-password" required />
-            </label>
-            <button type="submit" class="btn" disabled="@ocupado">@(ocupado ? "Entrando…" : "Entrar")</button>
+        <div class="painel-login">
+            @if (aviso is not null)
+            {
+                <p class="painel-aviso" role="status">@aviso</p>
+            }
+            @if (passkeyNoNavegador)
+            {
+                <button type="button" class="btn" disabled="@ocupado" @onclick="EntrarComPasskey">Entrar com passkey</button>
+                <p class="dica">Use a biometria, o PIN ou o bloqueio de tela do aparelho. Sem digitar usuário nem senha.</p>
+            }
+            else
+            {
+                <p class="dica">Este navegador não permite entrar com passkey. Entre com usuário e senha.</p>
+            }
             @if (ocupado)
             {
                 <p class="dica" role="status">O primeiro acesso pode levar cerca de 1 minuto.</p>
@@ -44,10 +50,31 @@
             {
                 <p class="validation-message" role="alert">@erro</p>
             }
-        </form>
+
+            <details class="painel-alternativa" open="@(!passkeyNoNavegador)">
+                <summary>Entrar com usuário e senha</summary>
+                <form class="painel-login-senha" @onsubmit="Entrar">
+                    <label>
+                        Usuário
+                        <input type="text" @bind="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="50" required />
+                    </label>
+                    <label>
+                        Senha
+                        <input type="password" @bind="senha" autocomplete="current-password" maxlength="128" required aria-describedby="dica-senha" />
+                        <span id="dica-senha" class="dica">15 caracteres ou mais</span>
+                    </label>
+                    <button type="submit" class="btn btn-sec" disabled="@ocupado">@(ocupado ? "Entrando…" : "Entrar")</button>
+                </form>
+            </details>
+        </div>
     }
     else
     {
+        @if (inatividade.Estado == EstadoDeInatividade.Aviso)
+        {
+            <p class="painel-aviso" role="alert">Você está há quase 15 minutos sem usar o painel. Por segurança, ele vai sair sozinho em 1 minuto.</p>
+        }
+
         <div class="painel-filtros">
             @if (Api.Acesso!.Administrador)
             {
@@ -121,6 +148,52 @@
             </ul>
         </details>
 
+        <details class="painel-bloqueios painel-seguranca">
+            <summary>Acesso e segurança</summary>
+            <p class="dica">
+                Passkey: entre sem senha, com a biometria, o PIN ou o bloqueio de tela do aparelho. Ela fica no aparelho
+                (ou no gerenciador de senhas) e só funciona neste site.
+            </p>
+            <ul>
+                @foreach (var p in minhasPasskeys)
+                {
+                    <li @key="p.Id">
+                        <span>
+                            <strong>@p.Nome</strong>
+                            <small class="dica">cadastrada em @Formatos.DiaMes(DateOnly.FromDateTime(p.CriadaEmUtc.ToLocalTime()))@(p.UsadaEmUtc is { } usada ? $" · usada em {Formatos.DiaMes(DateOnly.FromDateTime(usada.ToLocalTime()))}" : null)</small>
+                        </span>
+                        <button type="button" class="btn btn-sec" disabled="@ocupado" @onclick="() => RemoverPasskey(p.Id)">Remover</button>
+                    </li>
+                }
+            </ul>
+            @if (passkeyNoNavegador)
+            {
+                <form class="painel-filtros" @onsubmit="CadastrarPasskey">
+                    <label>
+                        Nome do aparelho
+                        <input type="text" @bind="nomePasskey" maxlength="60" placeholder="celular, notebook…" required />
+                    </label>
+                    <button type="submit" class="btn" disabled="@ocupado">Cadastrar passkey</button>
+                </form>
+            }
+            else
+            {
+                <p class="dica">Este navegador não permite cadastrar passkey.</p>
+            }
+            @if (erroSeguranca is not null)
+            {
+                <p class="validation-message" role="alert">@erroSeguranca</p>
+            }
+            @if (avisoSeguranca is not null)
+            {
+                <p class="painel-aviso" role="status">@avisoSeguranca</p>
+            }
+            <p class="painel-sair-todos">
+                <button type="button" class="btn btn-sec" disabled="@ocupado" @onclick="SairDeTodos">Sair de todos os aparelhos</button>
+                <span class="dica">Encerra o acesso em todos os lugares onde você entrou, inclusive aqui.</span>
+            </p>
+        </details>
+
         @if (sessoes is null)
         {
             <p class="dica">Carregando agenda…</p>
@@ -167,12 +240,54 @@
             </section>
         }
     }
+
+    @if (confirmacao is not null)
+    {
+        <div class="painel-dialogo-fundo">
+            <div class="painel-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-confirmacao">
+                <h2 id="titulo-confirmacao">Confirme que é você</h2>
+                <p class="dica">Por segurança, esta ação pede a sua passkey ou a sua senha de novo.</p>
+                @if (passkeyNoNavegador)
+                {
+                    <button type="button" class="btn" disabled="@confirmando" @onclick="ConfirmarComPasskey">Confirmar com passkey</button>
+                }
+                <form class="painel-login-senha" @onsubmit="ConfirmarComSenha">
+                    <label>
+                        Senha
+                        <input type="password" @bind="senhaConfirmacao" autocomplete="current-password" maxlength="128" required />
+                    </label>
+                    <button type="submit" class="btn btn-sec" disabled="@confirmando">Confirmar com a senha</button>
+                </form>
+                @if (erroConfirmacao is not null)
+                {
+                    <p class="validation-message" role="alert">@erroConfirmacao</p>
+                }
+                <button type="button" class="btn btn-sec" @onclick="CancelarConfirmacao">Cancelar</button>
+            </div>
+        </div>
+    }
 </main>
 
 @code {
     private static readonly TimeSpan Atualizacao = TimeSpan.FromSeconds(15);
 
     private readonly CancellationTokenSource fim = new();
+    private Inatividade inatividade = null!;
+    private DotNetObjectReference<Painel>? referencia;
+    private IJSObjectReference? observador;
+    private bool passkeyNoNavegador;
+    private string? aviso;
+
+    private IReadOnlyList<MinhaPasskey> minhasPasskeys = [];
+    private string nomePasskey = "";
+    private string? erroSeguranca;
+    private string? avisoSeguranca;
+
+    private Func<Task<bool>>? pedirConfirmacao;
+    private TaskCompletionSource<bool>? confirmacao;
+    private bool confirmando;
+    private string senhaConfirmacao = "";
+    private string? erroConfirmacao;
     private IReadOnlyList<SessaoPainel>? sessoes;
     private string usuario = "";
     private string senha = "";
@@ -203,8 +318,13 @@
 
     protected override async Task OnInitializedAsync()
     {
+        inatividade = new Inatividade(Relogio);
+        pedirConfirmacao = PedirConfirmacao;
+        Api.ConfirmarIdentidade = pedirConfirmacao;
+        if (Api.Disponivel)
+            passkeyNoNavegador = await Api.PasskeysNoNavegadorAsync();
         if (Api.Autenticado)
-            await Carregar();
+            await AposEntrar();
         _ = AtualizarSempre();
     }
 
@@ -213,18 +333,49 @@
         if (ocupado)
             return;
         ocupado = true;
+        aviso = null;
         erro = await Api.EntrarAsync(usuario, senha);
         ocupado = false;
         if (erro is null)
         {
             senha = "";
-            await Carregar();
+            await AposEntrar();
         }
+    }
+
+    private async Task EntrarComPasskey()
+    {
+        if (ocupado)
+            return;
+        ocupado = true;
+        aviso = null;
+        erro = await Api.EntrarComPasskeyAsync();
+        ocupado = false;
+        if (erro is null)
+            await AposEntrar();
+    }
+
+    private async Task AposEntrar()
+    {
+        inatividade.RegistrarAtividade();
+        await ObservarAtividade();
+        await Carregar();
+        await CarregarPasskeys();
+    }
+
+    private async Task SairAsync()
+    {
+        await Api.SairAsync();
+        Sair();
     }
 
     private void Sair()
     {
         Api.Sair();
+        minhasPasskeys = [];
+        nomePasskey = "";
+        erroSeguranca = avisoSeguranca = null;
+        CancelarConfirmacao();
         sessoes = null;
         profissionalId = "";
         bloqueios = [];
@@ -322,10 +473,166 @@
             Sair();
             erro = e.Message;
         }
-        catch (AgendaIndisponivelException e)
+        catch (Exception e) when (e is AgendaIndisponivelException or ReautenticacaoCanceladaException or DadosRecusadosException)
         {
             erro = e.Message;
         }
+    }
+
+    // ---- passkeys e sessões ----
+
+    private async Task CarregarPasskeys()
+    {
+        try
+        {
+            minhasPasskeys = await Api.ListarPasskeysAsync();
+        }
+        catch (AcessoNegadoException e)
+        {
+            Sair();
+            erro = e.Message;
+        }
+        catch (AgendaIndisponivelException)
+        {
+            // a lista aparece na próxima vez; a agenda continua funcionando
+        }
+    }
+
+    private async Task CadastrarPasskey()
+    {
+        if (ocupado || string.IsNullOrWhiteSpace(nomePasskey))
+            return;
+        await AcaoDeSeguranca(async () =>
+        {
+            var criada = await Api.CadastrarPasskeyAsync(nomePasskey.Trim());
+            nomePasskey = "";
+            avisoSeguranca = $"Passkey \"{criada.Nome}\" cadastrada. Na próxima vez, use \"Entrar com passkey\".";
+        });
+        await CarregarPasskeys();
+    }
+
+    private async Task RemoverPasskey(int id)
+    {
+        await AcaoDeSeguranca(async () =>
+        {
+            await Api.RemoverPasskeyAsync(id);
+            avisoSeguranca = "Passkey removida.";
+        });
+        await CarregarPasskeys();
+    }
+
+    private async Task SairDeTodos()
+    {
+        await AcaoDeSeguranca(async () =>
+        {
+            await Api.SairDeTodosAsync();
+            Sair();
+            aviso = "Você saiu de todos os aparelhos.";
+        });
+    }
+
+    private async Task AcaoDeSeguranca(Func<Task> acao)
+    {
+        if (ocupado)
+            return;
+        ocupado = true;
+        erroSeguranca = avisoSeguranca = null;
+        try
+        {
+            await acao();
+        }
+        catch (AcessoNegadoException e)
+        {
+            Sair();
+            erro = e.Message;
+        }
+        catch (Exception e) when (e is AgendaIndisponivelException or ReautenticacaoCanceladaException or DadosRecusadosException)
+        {
+            erroSeguranca = e.Message;
+        }
+        finally
+        {
+            ocupado = false;
+        }
+    }
+
+    // ---- confirmação de identidade: a API pediu a senha ou a passkey de novo ----
+
+    private async Task<bool> PedirConfirmacao()
+    {
+        confirmacao?.TrySetResult(false);
+        var pedido = new TaskCompletionSource<bool>();
+        confirmacao = pedido;
+        erroConfirmacao = null;
+        senhaConfirmacao = "";
+        await InvokeAsync(StateHasChanged);
+        return await pedido.Task;
+    }
+
+    private async Task ConfirmarComSenha() =>
+        await Confirmar(() => Api.ReautenticarComSenhaAsync(senhaConfirmacao));
+
+    private async Task ConfirmarComPasskey() => await Confirmar(Api.ReautenticarComPasskeyAsync);
+
+    private async Task Confirmar(Func<Task<string?>> confirmar)
+    {
+        if (confirmando || confirmacao is not { } pedido)
+            return;
+        confirmando = true;
+        erroConfirmacao = await confirmar();
+        confirmando = false;
+        if (erroConfirmacao is not null && Api.Autenticado)
+            return;
+        senhaConfirmacao = "";
+        confirmacao = null;
+        pedido.TrySetResult(erroConfirmacao is null);
+    }
+
+    private void CancelarConfirmacao()
+    {
+        var pedido = confirmacao;
+        confirmacao = null;
+        senhaConfirmacao = "";
+        erroConfirmacao = null;
+        pedido?.TrySetResult(false);
+    }
+
+    // ---- saída por inatividade ----
+
+    private async Task ObservarAtividade()
+    {
+        try
+        {
+            referencia ??= DotNetObjectReference.Create(this);
+            observador ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/inatividade.js");
+            await observador.InvokeVoidAsync("observar", referencia);
+        }
+        catch (JSException)
+        {
+            // sem o observador, a contagem só zera ao entrar; o painel ainda sai em 15 minutos
+        }
+    }
+
+    [JSInvokable]
+    public void RegistrarAtividade()
+    {
+        var avisando = inatividade.Estado == EstadoDeInatividade.Aviso;
+        inatividade.RegistrarAtividade();
+        if (avisando)
+            StateHasChanged();
+    }
+
+    private async Task VerificarInatividade()
+    {
+        if (!Api.Autenticado)
+            return;
+        if (inatividade.Estado == EstadoDeInatividade.Expirado)
+        {
+            await Api.SairAsync();
+            Sair();
+            aviso = "Você ficou 15 minutos sem usar o painel e saiu por segurança. Entre de novo para continuar.";
+        }
+        StateHasChanged();
     }
 
     // o agendamento feito no site aparece aqui sem recarregar a página
@@ -336,7 +643,8 @@
         {
             while (await timer.WaitForNextTickAsync(fim.Token))
             {
-                if (!Api.Autenticado || ocupado)
+                await VerificarInatividade();
+                if (!Api.Autenticado || ocupado || confirmacao is not null)
                     continue;
                 await Carregar();
                 StateHasChanged();
@@ -348,9 +656,25 @@
         }
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         fim.Cancel();
         fim.Dispose();
+        CancelarConfirmacao();
+        if (Api.ConfirmarIdentidade == pedirConfirmacao)
+            Api.ConfirmarIdentidade = null;
+        if (observador is not null)
+        {
+            try
+            {
+                await observador.InvokeVoidAsync("parar");
+                await observador.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // a página já foi fechada
+            }
+        }
+        referencia?.Dispose();
     }
 }

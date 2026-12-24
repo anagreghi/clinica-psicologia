@@ -22,6 +22,7 @@ if (string.IsNullOrWhiteSpace(urlApi))
 {
     builder.Services.AddSingleton<IAgendaOnline, AgendaSimulada>();
     builder.Services.AddSingleton(new PainelApi(null));
+    builder.Services.AddSingleton<IPasskeysDoNavegador, PasskeysDoNavegador>();
 }
 else
 {
@@ -32,7 +33,9 @@ else
         Timeout = TimeSpan.FromSeconds(120),
     };
     builder.Services.AddSingleton<IAgendaOnline>(sp => new AgendaApi(http, sp.GetRequiredService<AgendaService>()));
-    builder.Services.AddSingleton(new PainelApi(http));
+    builder.Services.AddSingleton<IPasskeysDoNavegador, PasskeysDoNavegador>();
+    // o token da equipe fica só na memória deste objeto: nunca em localStorage nem sessionStorage
+    builder.Services.AddSingleton(sp => new PainelApi(http, sp.GetRequiredService<IPasskeysDoNavegador>()));
 }
 
 await builder.Build().RunAsync();
