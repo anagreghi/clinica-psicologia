@@ -6,7 +6,7 @@ using ClinicaPsicologia.Models;
 
 namespace ClinicaPsicologia.Services;
 
-/// <summary>Agenda real: consulta e grava na clinica-api (https://github.com/anagreghi/clinica-api).</summary>
+/// <summary>Agenda real: consulta e grava na clinica-api (https://github.com/greghiapm/clinica-api).</summary>
 public sealed class AgendaApi(HttpClient http, AgendaService catalogo) : IAgendaOnline
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)

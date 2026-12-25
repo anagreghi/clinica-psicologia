@@ -181,7 +181,7 @@ public class PainelApiTests
     [Fact]
     public async Task Entra_com_passkey_repassando_o_desafio_ao_navegador()
     {
-        var opcoes = """{"challenge":"abc","rpId":"anagreghi.github.io","userVerification":"required"}""";
+        var opcoes = """{"challenge":"abc","rpId":"greghiapm.github.io","userVerification":"required"}""";
         var servidor = new ServidorFalso((_, n) => n == 1
             ? Resposta(HttpStatusCode.OK, JsonSerializer.Serialize(new { id = "desafio-1", opcoes }))
             : Resposta(HttpStatusCode.OK, Login.Replace("\"senha\"", "\"passkey\"")));
@@ -217,7 +217,7 @@ public class PainelApiTests
         var servidor = new ServidorFalso((_, n) => n switch
         {
             1 => Resposta(HttpStatusCode.OK, Login),
-            2 => Resposta(HttpStatusCode.OK, """{"id":"desafio-2","opcoes":"{\"rp\":{\"id\":\"anagreghi.github.io\"}}"}"""),
+            2 => Resposta(HttpStatusCode.OK, """{"id":"desafio-2","opcoes":"{\"rp\":{\"id\":\"greghiapm.github.io\"}}"}"""),
             _ => Resposta(HttpStatusCode.Created, """{"id":5,"nome":"celular","criadaEmUtc":"2026-12-10T12:00:00Z","usadaEmUtc":null,"sincronizada":true}"""),
         });
         var navegador = new NavegadorFalso();
@@ -226,7 +226,7 @@ public class PainelApiTests
         var criada = await api.CadastrarPasskeyAsync("celular");
 
         Assert.Equal((5, "celular"), (criada.Id, criada.Nome));
-        Assert.Equal("""{"rp":{"id":"anagreghi.github.io"}}""", Assert.Single(navegador.Opcoes));
+        Assert.Equal("""{"rp":{"id":"greghiapm.github.io"}}""", Assert.Single(navegador.Opcoes));
         using var corpo = JsonDocument.Parse(servidor.Pedidos[^1].Corpo!);
         Assert.Equal("desafio-2", corpo.RootElement.GetProperty("id").GetString());
         Assert.Equal("celular", corpo.RootElement.GetProperty("nome").GetString());

@@ -1,6 +1,6 @@
 # Acolher · Clínica de Psicologia
 
-**Ver online:** https://anagreghi.github.io/clinica-psicologia/ · API de agendamento: [clinica-api](https://github.com/anagreghi/clinica-api)
+**Ver online:** https://greghiapm.github.io/clinica-psicologia/ · API de agendamento: [clinica-api](https://github.com/greghiapm/clinica-api)
 
 Site *one page* de uma clínica de psicologia **fictícia**, feito em **C# com Blazor WebAssembly (.NET 10)**.
 O C# roda direto no navegador, então o site é publicado como arquivos estáticos no GitHub Pages, sem servidor.
@@ -20,7 +20,7 @@ O C# roda direto no navegador, então o site é publicado como arquivos estátic
 
 ## Integração com a API
 
-O site lê os horários e grava os agendamentos na [clinica-api](https://github.com/anagreghi/clinica-api)
+O site lê os horários e grava os agendamentos na [clinica-api](https://github.com/greghiapm/clinica-api)
 quando `Api:Url` está preenchido em `src/ClinicaPsicologia/wwwroot/appsettings.json`:
 
 ```json
@@ -101,7 +101,7 @@ NIST SP 800-63B-4 e LGPD). As regras de acesso valem na API; o site é a tela.
 | --- | --- |
 | `src/ClinicaPsicologia/wwwroot/appsettings.json` | `Api:Url`: endereço da clinica-api (já existia) |
 | `src/ClinicaPsicologia/wwwroot/index.html` | `connect-src` da CSP: a mesma origem de `Api:Url` |
-| clinica-api, no Render → Environment | `Passkeys__RpId` = `anagreghi.github.io` e `Passkeys__Origens__0` = `https://anagreghi.github.io` |
+| clinica-api, no Render → Environment | `Passkeys__RpId` = `greghiapm.github.io` e `Passkeys__Origens__0` = `https://greghiapm.github.io` |
 
 ### Limites
 
